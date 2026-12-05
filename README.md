@@ -25,7 +25,7 @@ Os testes unitários (Vitest) cobrem as regras de negócio em `src/domain` (fatu
 ## Configurando o Supabase
 
 1. Crie um projeto em [supabase.com](https://supabase.com) (plano gratuito).
-2. No **SQL Editor**, cole e rode, **em ordem**, cada arquivo de [`supabase/migrations`](supabase/migrations) (`20261104000000_init.sql`, `20261105000000_benefit_cards.sql`, `20261106000000_ignore_in_balance.sql`, `20261110000000_security_hardening.sql` e `20261110120000_limits_and_account_deletion.sql`). Elas criam as tabelas, as regras de segurança (RLS), as categorias padrão de cada novo usuário e o bucket `avatars` para fotos de perfil.
+2. No **SQL Editor**, cole e rode, **em ordem**, cada arquivo de [`supabase/migrations`](supabase/migrations) (`20261104000000_init.sql`, `20261105000000_benefit_cards.sql`, `20261106000000_ignore_in_balance.sql`, `20261110000000_security_hardening.sql` , `20261110120000_limits_and_account_deletion.sql` e `20261205000000_keep_alive.sql`). Elas criam as tabelas, as regras de segurança (RLS), as categorias padrão de cada novo usuário e o bucket `avatars` para fotos de perfil.
 3. Em **Authentication → URL Configuration**, informe a URL do site (ex.: `https://seu-app.onrender.com`) em *Site URL* e em *Redirect URLs*, incluindo `https://seu-app.onrender.com/redefinir-senha`.
 4. Copie `.env.example` para `.env` e preencha com os dados de **Project Settings → API**:
 
@@ -48,7 +48,7 @@ Rode [`supabase/tests/rls_check.sql`](supabase/tests/rls_check.sql) no SQL Edito
 
 ### Mantendo o Supabase ativo
 
-O plano gratuito pausa projetos após 7 dias sem uso. O workflow [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) faz uma consulta a cada 3 dias. Para ativá-lo, cadastre os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` em *Settings → Secrets and variables → Actions* do repositório.
+O plano gratuito pausa projetos após 7 dias sem uso. O workflow [`.github/workflows/supabase-keepalive.yml`](.github/workflows/supabase-keepalive.yml) roda 2 vezes por dia, gravando numa tabela de controle (`keep_alive()`) e fazendo uma leitura leve. Para ativá-lo, cadastre os secrets `SUPABASE_URL` e `SUPABASE_ANON_KEY` em *Settings → Secrets and variables → Actions* do repositório.
 
 ## Regras de negócio
 

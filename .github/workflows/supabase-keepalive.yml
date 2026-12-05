@@ -1,25 +1,49 @@
-# O plano gratuito do Supabase pausa projetos sem atividade por 7 dias.
-# Este workflow faz uma consulta leve a cada 3 dias para manter o projeto ativo.
-# Configure os secrets SUPABASE_URL e SUPABASE_ANON_KEY no repositório do GitHub.
+# O plano gratuito do Supabase pausa projetos com pouca atividade no banco.
+# Este workflow roda 2x por dia: grava na tabela de controle (função keep_alive)
+# e faz uma leitura leve. Se o projeto estiver pausado, o job falha com uma
+# mensagem clara e o GitHub envia um e-mail avisando.
+# Secrets necessários no repositório: SUPABASE_URL e SUPABASE_ANON_KEY.
+# Obs.: o GitHub desliga workflows agendados após 60 dias sem commits no
+# repositório. Se ficar muito tempo sem mudanças, reative em Actions.
 name: Supabase keep-alive
 
 on:
   schedule:
-    - cron: "0 12 */3 * *"
+    - cron: "17 9 * * *"
+    - cron: "17 21 * * *"
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Consulta leve na API
+      - name: Atividade no banco
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          # Chaves novas (sb_publishable_...) vão só no cabeçalho "apikey".
-          status=$(curl -s -o /dev/null -w "%{http_code}" \
+          host="${SUPABASE_URL#https://}"
+          if ! getent hosts "$host" > /dev/null; then
+            echo "::error::O endereço $host não existe no DNS: o projeto do Supabase está PAUSADO (ou foi excluído). Restaure em https://supabase.com/dashboard."
+            exit 1
+          fi
+
+          # 1) escrita: atualiza a tabela de controle (atividade real no Postgres)
+          write=$(curl -s -o /dev/null -w "%{http_code}" -X POST \
+            "$SUPABASE_URL/rest/v1/rpc/keep_alive" \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "keep_alive(): HTTP $write"
+
+          # 2) leitura leve (chaves sb_publishable_ vão só no cabeçalho "apikey")
+          read=$(curl -s -o /dev/null -w "%{http_code}" \
             "$SUPABASE_URL/rest/v1/categories?select=id&limit=1" \
             -H "apikey: $SUPABASE_ANON_KEY")
-          echo "HTTP $status"
-          test "$status" -eq 200
+          echo "leitura: HTTP $read"
+
+          if [ "$write" = "404" ]; then
+            echo "::warning::A função keep_alive() não existe: rode a migration 20261205000000_keep_alive.sql no SQL Editor."
+          fi
+          if [ "$write" != "200" ] && [ "$read" != "200" ]; then
+            echo "::error::O Supabase não respondeu como esperado (escrita $write, leitura $read)."
+            exit 1
+          fi
